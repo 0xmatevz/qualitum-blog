@@ -182,21 +182,30 @@ ${ch.footer}</body></html>`;
   return post.faq.length;
 }
 
-/* ---- listing (index.html) ---- */
-function renderIndex(posts, ch) {
-  const card = (p, feat) => {
-    const href = `/${p.slug}.html`;
-    const media = p.cover ? `style="background-image:url('${esc(p.cover.url)}')"` : '';
-    const cls = p.cover ? '' : ' is-placeholder';
-    const tag = p.cover ? '' : `<span class="media-tag">Cover image</span>`;
-    const meta = `<div class="blog-meta"><span>${esc(fmtDate(p.publishedDate))}</span><span class="dot"></span><span class="author">${esc(p.author)}</span></div>`;
-    const exc = esc(p.subtitle || descOf(p));
-    return feat
-      ? `<a class="blog-featured reveal in" href="${href}"><div class="bf-media${cls}" ${media}>${tag}</div><div class="bf-body">${meta}<h2>${esc(p.title)}</h2><p>${exc}</p><span class="read-more">Read the post <span>&rarr;</span></span></div></a>`
-      : `<a class="blog-card reveal in" href="${href}"><div class="bc-media${cls}" ${media}>${tag}</div><div class="bc-body">${meta}<h3>${esc(p.title)}</h3><p>${exc}</p><span class="read-more">Read <span>&rarr;</span></span></div></a>`;
-  };
+/* ---- listing (index.html) ----
+   Index page uses the qualitum.ai v5 design (assets/blog-index.css + the main
+   site's shared nav/footer from q7.js). Article pages above are untouched. */
+function renderIndex(posts) {
+  const rt = (p) => readingTime(p.plain + ' ' + p.bodyHtml.replace(/<[^>]+>/g, ' '));
+  const media = (p, eager) => p.cover
+    ? `<div class="bx-media"><img src="${esc(p.cover.url)}" alt="${esc(p.cover.alt || p.title)}" ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" /></div>`
+    : `<div class="bx-media is-ph" aria-hidden="true"></div>`;
+  const meta = (p) => `<div class="bx-meta"><time datetime="${esc(new Date(p.publishedDate).toISOString().slice(0,10))}">${esc(fmtDate(p.publishedDate))}</time><i></i><span>${rt(p)} min read</span></div>`;
+  const exc = (p) => esc(p.subtitle || descOf(p));
+  const card = (p) => `<a class="bx-card" href="/${esc(p.slug)}.html" data-q="${esc((p.title + ' ' + descOf(p) + ' ' + (p.tags||[]).join(' ')).toLowerCase())}">${media(p)}<div class="bx-card-b">${meta(p)}<h3>${esc(p.title)}</h3><p>${exc(p)}</p><span class="bx-go">Read <span>&rarr;</span></span></div></a>`;
   const [feat, ...rest] = posts;
-  const list = posts.length ? card(feat,true)+(rest.length?`<div class="blog-grid">${rest.map(p=>card(p,false)).join('')}</div>`:'') : `<div class="blog-state">No posts yet.</div>`;
+  const featured = feat ? `<section class="bx-sec" aria-label="Latest post"><a class="bx-feat bx-rv" href="/${esc(feat.slug)}.html">${media(feat, true)}<div class="bx-feat-b"><div class="bx-eye">Latest</div>${meta(feat)}<h2>${esc(feat.title)}</h2><p>${exc(feat)}</p><span class="bx-go">Read the post <span>&rarr;</span></span></div></a></section>` : '';
+  const list = rest.length ? `<section class="bx-sec" aria-labelledby="bx-all">
+<div class="bx-head"><div><div class="bx-eye">Archive</div><h2 class="bx-h2" id="bx-all" style="margin-top:18px">All field notes</h2><p class="bx-count" id="bx-count">${posts.length} articles on validation, quality and compliance.</p></div>
+<label class="bx-search"><span class="bx-skip">Search articles</span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="bx-q" type="search" placeholder="Search articles" autocomplete="off" /></label></div>
+<div class="bx-grid" id="bx-grid">${rest.map(card).join('')}</div>
+<p class="bx-empty" id="bx-empty" hidden>No articles match that search.</p>
+<div class="bx-more-w"><button class="bx-more" id="bx-more" type="button" hidden>Show more articles</button></div>
+</section>` : (feat ? '' : `<section class="bx-sec"><p class="bx-empty">No posts yet.</p></section>`);
+  const cta = `<section class="bx-sec"><div class="bx-cta"><div><div class="bx-eye">Free gap report</div><h2>See where your quality documents stand.</h2><p>Qualitum checks your SOPs and specs against the standard and shows every gap, with every line cited.</p></div><div class="bx-cta-r"><a class="bx-btn lt" href="${M}/gap-check.html">Get a free gap report</a><a class="bx-link" href="${M}/book.html">Book a demo &rarr;</a></div></div></section>`;
+  /* Progressive enhancement: without JS every card is visible. With JS we page
+     the archive and add instant search. All links stay in the HTML for crawlers. */
+  const js = `<script>(function(){var g=document.getElementById('bx-grid');if(!g)return;var cs=[].slice.call(g.children),q=document.getElementById('bx-q'),m=document.getElementById('bx-more'),e=document.getElementById('bx-empty'),c=document.getElementById('bx-count'),N=${posts.length},P=12,n=P;function draw(){var t=(q.value||'').trim().toLowerCase(),k=0,h=0;cs.forEach(function(a){var ok=!t||t.split(/\\s+/).every(function(w){return a.dataset.q.indexOf(w)>-1});if(ok){k++;a.hidden=!t&&k>n;if(!a.hidden)h++}else a.hidden=true});m.hidden=!!t||k<=n;e.hidden=k>0;c.textContent=t?(k+(k===1?' article matches':' articles match')+' \\u201c'+q.value.trim()+'\\u201d.'):N+' articles on validation, quality and compliance.'}m.addEventListener('click',function(){n+=P;draw()});q.addEventListener('input',draw);draw()})();</script>`;
   const graph = { '@context':'https://schema.org','@graph':[
     { '@type':'Organization','@id':M+'/#org', name:'Qualitum', url:M+'/', logo:{'@type':'ImageObject',url:M+'/assets/qualitum-logo.png'},
       description:'The private, LLM-agnostic agentic AI platform for life-sciences validation, quality and compliance.',
@@ -208,7 +217,7 @@ function renderIndex(posts, ch) {
       blogPost: posts.map(p=>({'@type':'BlogPosting',headline:p.title,url:`${O}/${p.slug}.html`,datePublished:new Date(p.publishedDate).toISOString(),description:descOf(p)})) },
     { '@type':'ItemList', itemListElement: posts.map((p,i)=>({'@type':'ListItem',position:i+1,url:`${O}/${p.slug}.html`,name:p.title})) }
   ]};
-  const html = `<!DOCTYPE html><html lang="en"><head>
+  const html = `<!DOCTYPE html><html lang="en" class="h5"><head>
 <title>Blog · Qualitum</title>
 <meta name="description" content="Field notes on private agentic AI for life-sciences validation, quality, and compliance." />
 <link rel="canonical" href="${O}/" />
@@ -218,22 +227,35 @@ function renderIndex(posts, ch) {
 <meta property="og:description" content="Field notes on private agentic AI for validation, quality, and compliance." />
 <meta property="og:image" content="${O}${BLOG.ogImage}" />
 <meta name="twitter:card" content="summary_large_image" /><meta name="twitter:site" content="${esc(BLOG.twitter)}" />
-${headCommon}
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#0D1011" />
+<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+<link rel="manifest" href="/site.webmanifest" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,500;1,8..60,400&family=Google+Sans+Flex:opsz,wght@6..144,1..1000&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="${M}/assets/h5-chrome.css?v=17" />
+<link rel="stylesheet" href="/assets/blog-index.css" />
 <link rel="alternate" type="application/rss+xml" title="Qualitum Blog" href="/rss.xml" />
 <script type="application/ld+json">${JSON.stringify(graph)}</script>
 </head><body>
-<div class="hero-wrap"><header class="hero-dark subpage" style="padding-bottom:72px;">
-<div class="vlines"><span></span><span></span><span></span><span></span><span></span><span></span></div>
-${ch.nav}
-<div class="hero-inner" style="display:block;max-width:960px;margin:0 auto;text-align:center;padding-top:24px;">
-<div class="hero-kicker reveal in" style="justify-content:center;"><span class="kdot"></span>Blog</div>
-<h1 class="hero-title reveal in" style="font-size:clamp(40px,6vw,60px);line-height:1.05;letter-spacing:-0.02em;margin:18px 0;text-align:center;">Notes from the <span class="accent">validated&nbsp;edge.</span></h1>
-<p class="hero-lede reveal in" style="max-width:640px;margin:0 auto;text-align:center;">Field notes on private agentic AI for life-sciences validation, quality, and compliance.</p>
-</div></header></div>
-<main><section class="section blog-wrap" style="padding-top:0;"><div class="container" style="margin-top:-36px;position:relative;z-index:3;">
-<div class="blog-root">${list}</div>
-</div></section></main>
-${ch.footer}
+<a class="bx-skip" href="#bx-main">Skip to articles</a>
+<nav id="q-nav" aria-label="Main"></nav>
+<header class="bx-hero"><div class="bx-hero-in">
+<div><div class="bx-eye">Qualitum blog</div>
+<h1 class="bx-h1">Field notes on<br /><em>quality</em> and validation.</h1>
+<p class="bx-lede">Practical guides on GxP validation, data integrity and compliance, and how private agentic AI makes them faster. Every claim cited.</p></div>
+<div class="bx-hero-r"><a class="bx-btn lt" href="${M}/book.html">Book a demo</a><a class="bx-link" href="/rss.xml">Subscribe via RSS &rarr;</a></div>
+</div></header>
+<main class="bx-frame" id="bx-main">
+${featured}
+${list}
+${cta}
+</main>
+<footer id="q-foot"></footer>
+<script src="${M}/assets/q7.js?v=19" data-base="${M}/"></script>
+${js}
 </body></html>`;
   writeFileSync('index.html', html);
 }
@@ -310,7 +332,7 @@ ${idx.map(p=>`- [${p.title}](${O}/${p.slug}.html): ${descOf(p).slice(0,140)}`).j
   const ch = chrome();
   let faq = 0;
   posts.forEach(p => { faq += renderArticle(p, ch); console.log(`  → /${p.slug}.html`); });
-  renderIndex(posts, ch);
+  renderIndex(posts);
   meta(posts);
   console.log(`\n✓ Blog built: ${posts.length} post(s), ${faq} FAQ block(s) — index, rss, sitemap, robots, llms.txt, llms-full.txt.`);
 })();
